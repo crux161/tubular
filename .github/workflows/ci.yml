@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: Apache-2.0
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86-64
+            os: ubuntu-24.04
+            arch: X64
+          - name: macOS arm64
+            os: macos-15
+            arch: ARM64
+          - name: Windows x64
+            os: windows-2025
+            arch: X64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Check architecture
+        shell: bash
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: test "$RUNNER_ARCH" = "$EXPECTED_ARCH"
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+      - name: Build
+        run: cmake --build build --config Debug --parallel
+      - name: Test
+        run: ctest --test-dir build -C Debug --output-on-failure
+      - name: Build standalone C-only module
+        run: cmake -S modules/tubular_core -B build-core -DCMAKE_BUILD_TYPE=Release
+      - name: Compile standalone module
+        run: cmake --build build-core --config Release --parallel
+
+  sanitizers:
+    name: ASan + UBSan (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Configure sanitizers
+        env:
+          CC: clang
+          CXX: clang++
+        run: cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DTUBULAR_SANITIZERS=ON
+      - name: Build
+        run: cmake --build build-asan --parallel
+      - name: Test
+        run: ctest --test-dir build-asan --output-on-failure
+
+  kumo:
+    name: KUMO aarch64 (NIMBUS)
+    # Run only trusted code on the SDK-equipped machine. Fork PRs still get
+    # all hosted checks; KUMO runs after a maintainer brings the change in-tree.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, macOS, ARM64, tubular-kumo]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Require published sibling SDK
+        run: test -f ../nimbus-sdk/current/share/cmake/nimbus.toolchain.cmake
+      - name: Record SDK provenance
+        run: cat ../nimbus-sdk/current/versions.json
+      - name: Boundary gate
+        run: python3 tools/check_boundaries.py
+      - name: Cross configure
+        run: >-
+          cmake -S . -B build-kumo -G Ninja
+          -DCMAKE_TOOLCHAIN_FILE=../nimbus-sdk/current/share/cmake/nimbus.toolchain.cmake
+          -DTUBULAR_BUILD_TESTS=OFF
+      - name: Build core, sample and strict header objects
+        run: cmake --build build-kumo --parallel

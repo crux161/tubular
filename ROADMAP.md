@@ -21,7 +21,7 @@ that is called out inline.
 | `../kumo` + `../nimbus-sdk` | KUMO plans, NIMBUS SDK | Declared KUMO stance per module; cross-build CI via `nimbus.toolchain.cmake` |
 | `../vibrant` | DESIGN.md | Nothing — adjacent volumetric codec, not a Tubular module (see §17) |
 
-**Status — 2026-12-10:** T0 is implemented and undergoing CI qualification;
+**Status — 2026-12-10:** T0 is complete, qualified on all four targets;
 later milestones remain planned. SEED.md and SEED_notes.md remain the
 architectural sources. Numbers are identifiers, not a serial schedule. Every
 benchmark figure below is a **target to verify**, never a claimed result — the
@@ -138,8 +138,8 @@ Adapted from the SAGE roadmap's constraints, tightened for middleware:
 
 | Area | Status |
 | :--- | :--- |
-| Repository, license, CI | T0 implemented: git + private GitHub remote, Apache-2.0, audited vendor gate, native/sanitizer CI and trusted NIMBUS cross-build job; CI qualification in progress |
-| `tubular_core` | T0 implemented: C99 caller-owned services, XXH64 pin, standalone CMake, header/linkage tests, sample and SAGE bridges tested with mocks |
+| Repository, license, CI | **T0 complete**: git + private GitHub remote, Apache-2.0, audited vendor gate; 6/6 native, sanitizer and NIMBUS CI jobs green ([evidence](docs/t0-validation.md)) |
+| `tubular_core` | **T0 complete**: C99 caller-owned services, XXH64 pin, standalone CMake, header/linkage tests, sample and SAGE bridges tested with mocks |
 | `tubular::forge` | Not started — RFC manifest examples only (SEED §3) |
 | `tubular::pulse` | Not started — SAGE ships `sage_profile` (Chrome Trace JSON) with no Tracy bridge yet |
 | `tubular::crunch` | Not started — SAGE ships per-chunk LZ4/Zstd in `SAGEPAK2`; Sankaku already has an OpenZL FFI path (pilot material) |
@@ -249,7 +249,7 @@ Forge's platform constraints rather than by `#ifdef` drift.*
 
 | ID | Milestone | Size | Depends on | Serves |
 | :--- | :--- | :--- | :--- | :--- |
-| T0 | Repo, license, CI, `tubular_core` slice | M | — | Everything |
+| T0 ✓ | Repo, license, CI, `tubular_core` slice | M | — | Everything |
 | T1 | Forge MVP: manifest → config + CMake | M | T0 | Everything; Waka W5.5 |
 | T2 | Forge targets, bundles, platform stances, `[waka]` | M | T1 | SAGE bundles, Lab E6, Waka |
 | TP1 | Tracy integration (toggle, on-demand) | S | T1 | SAGE G5, Waka W8.4 |
@@ -274,7 +274,7 @@ Forge's platform constraints rather than by `#ifdef` drift.*
 
 ## 6. T — Suite foundations
 
-### T0 — Repository, license, CI skeleton & `tubular_core` first slice *(CI qualification)*
+### T0 — Repository, license, CI skeleton & `tubular_core` first slice *(Complete — 2026-12-10)*
 
 **Size:** M
 
@@ -309,8 +309,11 @@ checks licenses, SPDX, runtime dependencies and exact vendored hashes; negative
 tests plant violations, including a GPL marker. D2 is recorded in
 `docs/decisions/D2-license.md`. Local native and ASan/UBSan suites pass (7/7
 each), the real sibling SAGE headers compile, and NIMBUS cross-compiles core,
-the sample and C99/C++17 header objects. Hosted matrix qualification is pending;
-the KUMO CI job requires a trusted SDK-equipped runner as documented in README.
+the sample and C99/C++17 header objects. All six CI jobs passed at implementation
+commit `2613c0c`: macOS arm64, Linux x86-64, Windows x64, macOS/Linux ASan+UBSan,
+and KUMO aarch64. See [T0 validation](docs/t0-validation.md) for the run and
+commands. KUMO is cross-build-qualified; no target runtime test is claimed. Its
+CI job requires a trusted SDK-equipped runner as documented in README.
 
 ### T1 — Forge MVP: manifests in, config + CMake out *(Planned)*
 
